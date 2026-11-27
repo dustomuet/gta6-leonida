@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -213,7 +215,7 @@ fun DustLeonidaApp() {
 
     var activeProofMissionId by remember { mutableStateOf<String?>(null) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var selectedTab by remember { mutableStateOf(0) } // 0 = Map IGN, 1 = Missions, 2 = Cheats
+    var selectedTab by remember { mutableStateOf(0) }
     var selectedFilter by remember { mutableStateOf<MissionType?>(null) }
     var newMissionTitle by remember { mutableStateOf("") }
     var newMissionRegion by remember { mutableStateOf("Vice City") }
@@ -285,7 +287,6 @@ fun DustLeonidaApp() {
                 .fillMaxSize()
                 .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            // En-tête DUSTØ
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -630,7 +631,6 @@ fun DustLeonidaApp() {
             }
         }
 
-        // Barre flottante en bas
         Surface(
             color = Color(0xE6140E11),
             shape = RoundedCornerShape(28.dp),
