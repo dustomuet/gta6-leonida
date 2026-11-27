@@ -1,33 +1,33 @@
 package com.dustomuet.gta6tracker
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,24 +58,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.ByteArrayOutputStream
+
+private const val IGN_LEONIDA_MAP_URL = "https://www.ign.com/maps/gta-6/leonida"
 
 enum class MissionType(val label: String, val color: Color) {
     MAIN("Principale", Color(0xFFFF3B5C)),
@@ -89,9 +86,7 @@ data class MissionItem(
     val type: MissionType,
     val region: String,
     val done: Boolean = false,
-    val proofBase64: String? = null,
-    val xRatio: Float = 0.5f,
-    val yRatio: Float = 0.5f
+    val proofBase64: String? = null
 )
 
 data class CheatItem(
@@ -138,6 +133,38 @@ fun base64ToBitmap(base64: String): Bitmap? {
     }
 }
 
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun IgnLeonidaMapWebView(url: String, modifier: Modifier = Modifier) {
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            WebView(ctx).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+                setBackgroundColor(android.graphics.Color.parseColor("#070709"))
+                webViewClient = WebViewClient()
+                webChromeClient = WebChromeClient()
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    databaseEnabled = true
+                    useWideViewPort = true
+                    loadWithOverviewMode = true
+                    setSupportZoom(true)
+                    builtInZoomControls = true
+                    displayZoomControls = false
+                    cacheMode = WebSettings.LOAD_DEFAULT
+                    mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                }
+                loadUrl(url)
+            }
+        }
+    )
+}
+
 @Composable
 fun DustLeonidaApp() {
     val context = LocalContext.current
@@ -146,17 +173,16 @@ fun DustLeonidaApp() {
 
     val defaultMissions = remember {
         listOf(
-            MissionItem("m1", "Prologue — Premier coup", MissionType.MAIN, "Port Gellhorn", xRatio = 0.22f, yRatio = 0.55f),
-            MissionItem("m2", "Gone Fishing", MissionType.MAIN, "Leonida Keys", xRatio = 0.52f, yRatio = 0.84f),
-            MissionItem("m3", "Coming Home", MissionType.MAIN, "Grassrivers", xRatio = 0.34f, yRatio = 0.58f),
-            MissionItem("m4", "Welcome to Vice City", MissionType.MAIN, "Vice City", xRatio = 0.78f, yRatio = 0.52f),
-            MissionItem("m5", "Grand Final de Léonida", MissionType.MAIN, "Mount Kalaga", xRatio = 0.62f, yRatio = 0.20f),
-            MissionItem("o1", "Course clandestine — Ocean Beach", MissionType.OPTIONAL, "Vice Beach", xRatio = 0.84f, yRatio = 0.44f),
-            MissionItem("o2", "Chasse aux primes — Ambrosia", MissionType.OPTIONAL, "Ambrosia", xRatio = 0.50f, yRatio = 0.44f),
-            MissionItem("o3", "Contrebande — VCIA", MissionType.OPTIONAL, "Vice City", xRatio = 0.72f, yRatio = 0.63f),
-            MissionItem("s1", "Signal des marais — Grassrivers", MissionType.SECRET, "Grassrivers", xRatio = 0.29f, yRatio = 0.67f),
-            MissionItem("s2", "Bunker du sommet — Mount Kalaga", MissionType.SECRET, "Mount Kalaga", xRatio = 0.46f, yRatio = 0.16f),
-            MissionItem("s3", "Épave tropicale — Leonida Keys", MissionType.SECRET, "Leonida Keys", xRatio = 0.66f, yRatio = 0.87f)
+            MissionItem("m1", "Port Gellhorn & Starlet Motel", MissionType.MAIN, "Port Gellhorn"),
+            MissionItem("m2", "Key Lento & Leonida Keys", MissionType.MAIN, "Leonida Keys"),
+            MissionItem("m3", "Marais des Grassrivers", MissionType.MAIN, "Grassrivers"),
+            MissionItem("m4", "Vice City • Little Cuba & VC Port", MissionType.MAIN, "Vice City"),
+            MissionItem("m5", "Mount Kalaga National Park", MissionType.MAIN, "Mount Kalaga"),
+            MissionItem("o1", "Ocean Beach & Washington Beach", MissionType.OPTIONAL, "Vice City"),
+            MissionItem("o2", "Gellhorn Raceway", MissionType.OPTIONAL, "Port Gellhorn"),
+            MissionItem("o3", "Boone Speedway • Ambrosia", MissionType.OPTIONAL, "Ambrosia"),
+            MissionItem("s1", "Kalaga Lookout • Mount Kalaga", MissionType.SECRET, "Mount Kalaga"),
+            MissionItem("s2", "Pelican Valley • Grassrivers", MissionType.SECRET, "Grassrivers")
         )
     }
 
@@ -185,10 +211,9 @@ fun DustLeonidaApp() {
         )
     }
 
-    var customMapBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var activeProofMissionId by remember { mutableStateOf<String?>(null) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var selectedTab by remember { mutableStateOf(0) }
+    var selectedTab by remember { mutableStateOf(0) } // 0 = Map IGN, 1 = Missions, 2 = Cheats
     var selectedFilter by remember { mutableStateOf<MissionType?>(null) }
     var newMissionTitle by remember { mutableStateOf("") }
     var newMissionRegion by remember { mutableStateOf("Vice City") }
@@ -201,14 +226,6 @@ fun DustLeonidaApp() {
             .putString("missions_json", gson.toJson(missions))
             .putString("cheats_json", gson.toJson(cheats))
             .apply()
-    }
-
-    val mapPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        uri?.let {
-            context.contentResolver.openInputStream(it)?.use { input ->
-                customMapBitmap = BitmapFactory.decodeStream(input)
-            }
-        }
     }
 
     val proofPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -246,9 +263,6 @@ fun DustLeonidaApp() {
     val isGameFinished = mainMissions.isNotEmpty() && mainDoneCount == mainMissions.size
     val completionPercent = if (missions.isNotEmpty()) (totalDoneCount * 100) / missions.size else 0
 
-    var zoom by remember { mutableStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-
     val glassCardShape = RoundedCornerShape(22.dp)
     val glassBg = Brush.verticalGradient(
         colors = listOf(Color(0xCC241216), Color(0xD9100C0E))
@@ -271,7 +285,7 @@ fun DustLeonidaApp() {
                 .fillMaxSize()
                 .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            // En-tête style DUSTØ Hub
+            // En-tête DUSTØ
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -285,7 +299,7 @@ fun DustLeonidaApp() {
                         modifier = Modifier.size(46.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("🗺️", fontSize = 22.sp)
+                            Text("🎮", fontSize = 22.sp)
                         }
                     }
                     Spacer(Modifier.width(10.dp))
@@ -299,7 +313,7 @@ fun DustLeonidaApp() {
                             letterSpacing = 1.sp
                         )
                         Text(
-                            text = "Léonida Map & Tracker",
+                            text = "IGN Leonida Map • $completionPercent%",
                             color = Color(0xFFB3A8AC),
                             fontSize = 12.sp
                         )
@@ -307,497 +321,141 @@ fun DustLeonidaApp() {
                 }
 
                 Surface(
-                    onClick = { mapPickerLauncher.launch("image/*") },
                     color = Color(0x26FF2E4C),
                     shape = CircleShape,
                     border = BorderStroke(1.dp, Color(0x55FF4D6D)),
                     modifier = Modifier.size(44.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("🖼️", fontSize = 18.sp)
+                        Text("$completionPercent%", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
             Spacer(Modifier.height(10.dp))
 
-            if (selectedTab == 0) {
-                // Carte principale Léonida dans un panneau vitré
-                Card(
-                    shape = glassCardShape,
-                    border = glassBorder,
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(255.dp)
-                ) {
-                    Box(
+            when (selectedTab) {
+                0 -> {
+                    Card(
+                        shape = glassCardShape,
+                        border = glassBorder,
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(glassBg)
-                            .pointerInput(Unit) {
-                                detectTransformGestures { _, pan, gestureZoom, _ ->
-                                    zoom = (zoom * gestureZoom).coerceIn(0.8f, 3.5f)
-                                    offset += pan
-                                }
-                            }
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(bottom = 68.dp)
                     ) {
-                        if (customMapBitmap != null) {
-                            Image(
-                                bitmap = customMapBitmap!!.asImageBitmap(),
-                                contentDescription = "Carte Léonida",
-                                contentScale = ContentScale.Crop,
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFF070709))
+                        ) {
+                            IgnLeonidaMapWebView(
+                                url = IGN_LEONIDA_MAP_URL,
                                 modifier = Modifier.fillMaxSize()
                             )
-                        } else {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val leonidaShape = Path().apply {
-                                    moveTo(size.width * 0.34f, size.height * 0.08f)
-                                    lineTo(size.width * 0.72f, size.height * 0.14f)
-                                    lineTo(size.width * 0.88f, size.height * 0.56f)
-                                    lineTo(size.width * 0.76f, size.height * 0.78f)
-                                    lineTo(size.width * 0.44f, size.height * 0.92f)
-                                    lineTo(size.width * 0.25f, size.height * 0.72f)
-                                    lineTo(size.width * 0.14f, size.height * 0.52f)
-                                    lineTo(size.width * 0.24f, size.height * 0.26f)
-                                    close()
-                                }
-                                drawPath(leonidaShape, color = Color(0xFF1A1419))
-                                drawPath(leonidaShape, color = Color(0xFFFF2E4C), style = Stroke(width = 3.5f))
-                            }
-                        }
-
-                        // Labels des régions principales de Léonida
-                        val regions = listOf(
-                            Triple("Mount Kalaga", 0.48f, 0.14f),
-                            Triple("Ambrosia", 0.50f, 0.38f),
-                            Triple("Port Gellhorn", 0.20f, 0.48f),
-                            Triple("Vice City", 0.79f, 0.48f),
-                            Triple("Grassrivers", 0.36f, 0.66f),
-                            Triple("Leonida Keys", 0.56f, 0.88f)
-                        )
-
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                            val w = maxWidth
-                            val h = maxHeight
-
-                            regions.forEach { (name, rx, ry) ->
-                                Text(
-                                    text = name.uppercase(),
-                                    color = Color(0x99FFFFFF),
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.offset(
-                                        x = (w * rx * zoom + offset.x.dp - 24.dp).coerceIn(0.dp, (w - 75.dp).coerceAtLeast(0.dp)),
-                                        y = (h * ry * zoom + offset.y.dp - 8.dp).coerceIn(0.dp, (h - 20.dp).coerceAtLeast(0.dp))
-                                    )
-                                )
-                            }
-
-                            val visibleMissions = missions.filter { selectedFilter == null || it.type == selectedFilter }
-                            visibleMissions.forEach { m ->
-                                val badgeColor = if (m.done) Color(0xFF22C55E) else m.type.color
-                                Surface(
-                                    onClick = {
-                                        missions = missions.map { if (it.id == m.id) it.copy(done = !it.done) else it }
-                                        persist()
-                                    },
-                                    color = Color(0xE6140D10),
-                                    shape = RoundedCornerShape(999.dp),
-                                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.7f)),
-                                    modifier = Modifier.offset(
-                                        x = (w * m.xRatio * zoom + offset.x.dp - 18.dp).coerceIn(0.dp, (w - 72.dp).coerceAtLeast(0.dp)),
-                                        y = (h * m.yRatio * zoom + offset.y.dp - 10.dp).coerceIn(0.dp, (h - 26.dp).coerceAtLeast(0.dp))
-                                    )
-                                ) {
-                                    Text(
-                                        text = (if (m.done) "✓ " else "● ") + m.title.take(15),
-                                        color = badgeColor,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        // Barre supérieure dans la carte : statut + boutons Map / Reset
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color(0xB30E0A0C))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF22C55E))
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "LÉONIDA • $completionPercent%",
-                                    color = Color.White,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Surface(
-                                    onClick = { mapPickerLauncher.launch("image/*") },
-                                    color = Color(0xCC2A1016),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, Color(0x66FF4D6D))
-                                ) {
-                                    Text(
-                                        text = "Map HD",
-                                        color = Color.White,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                    )
-                                }
-                                Surface(
-                                    onClick = {
-                                        zoom = 1f
-                                        offset = Offset.Zero
-                                    },
-                                    color = Color(0xCC1C1417),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, Color(0x33FFFFFF))
-                                ) {
-                                    Text(
-                                        text = "Reset",
-                                        color = Color(0xFFD5CDD0),
-                                        fontSize = 11.sp,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                    )
-                                }
-                            }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
-
-                // Deux tuiles rapides inspirées de l'écran d'accueil
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Card(
-                        shape = glassCardShape,
-                        border = glassBorder,
-                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                1 -> {
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(82.dp)
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(glassBg)
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("🎯", fontSize = 18.sp)
-                            Text(
-                                text = "Histoire : $mainDoneCount/${mainMissions.size}",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-
-                    Card(
-                        shape = glassCardShape,
-                        border = glassBorder,
-                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(82.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(glassBg)
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(if (isGameFinished) "🔓" else "🔒", fontSize = 18.sp)
-                            Text(
-                                text = if (isGameFinished) "Cheats : Débloqués" else "Cheats : Verrouillés",
-                                color = if (isGameFinished) Color(0xFF4ADE80) else Color(0xFFFF6B81),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                // Filtres rapides
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FilterChip(
-                        selected = selectedFilter == null,
-                        onClick = { selectedFilter = null },
-                        label = { Text("Tous", fontSize = 11.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFFFF2E4C),
-                            selectedLabelColor = Color.White,
-                            containerColor = Color(0xFF181114),
-                            labelColor = Color(0xFFD5CDD0)
-                        )
-                    )
-                    MissionType.entries.forEach { type ->
                         FilterChip(
-                            selected = selectedFilter == type,
-                            onClick = { selectedFilter = if (selectedFilter == type) null else type },
-                            label = { Text(type.label, fontSize = 11.sp) },
+                            selected = selectedFilter == null,
+                            onClick = { selectedFilter = null },
+                            label = { Text("Tous", fontSize = 11.sp) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = type.color.copy(alpha = 0.28f),
+                                selectedContainerColor = Color(0xFFFF2E4C),
                                 selectedLabelColor = Color.White,
                                 containerColor = Color(0xFF181114),
-                                labelColor = type.color
+                                labelColor = Color(0xFFD5CDD0)
                             )
                         )
-                    }
-                }
-
-                Spacer(Modifier.height(6.dp))
-
-                // Ajout de mission
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = newMissionTitle,
-                        onValueChange = { newMissionTitle = it },
-                        placeholder = { Text("Ajouter mission...", fontSize = 12.sp, color = Color(0xFF8C8185)) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFFFF2E4C),
-                            unfocusedBorderColor = Color(0x33FFFFFF),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            newMissionType = when (newMissionType) {
-                                MissionType.MAIN -> MissionType.OPTIONAL
-                                MissionType.OPTIONAL -> MissionType.SECRET
-                                MissionType.SECRET -> MissionType.MAIN
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF241317))
-                    ) {
-                        Text(newMissionType.label, fontSize = 11.sp, color = newMissionType.color)
-                    }
-                    Button(
-                        onClick = {
-                            if (newMissionTitle.isNotBlank()) {
-                                missions = listOf(
-                                    MissionItem(
-                                        id = "m_${System.currentTimeMillis()}",
-                                        title = newMissionTitle.trim(),
-                                        type = newMissionType,
-                                        region = newMissionRegion,
-                                        xRatio = (0.22f..0.80f).random(),
-                                        yRatio = (0.18f..0.82f).random()
-                                    )
-                                ) + missions
-                                newMissionTitle = ""
-                                persist()
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2E4C))
-                    ) {
-                        Text("+", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                Spacer(Modifier.height(6.dp))
-
-                // Liste des missions + preuves photo
-                val displayedMissions = missions.filter { selectedFilter == null || it.type == selectedFilter }
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(bottom = 68.dp)
-                ) {
-                    items(displayedMissions, key = { it.id }) { m ->
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            border = glassBorder,
-                            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(glassBg)
-                                    .padding(10.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = m.done,
-                                        onCheckedChange = { checked ->
-                                            missions = missions.map { if (it.id == m.id) it.copy(done = checked) else it }
-                                            persist()
-                                        },
-                                        colors = CheckboxDefaults.colors(
-                                            checkedColor = Color(0xFFFF2E4C),
-                                            uncheckedColor = Color(0xFF8C8185)
-                                        )
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = m.title,
-                                            color = if (m.done) Color(0xFF988E92) else Color.White,
-                                            textDecoration = if (m.done) TextDecoration.LineThrough else TextDecoration.None,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 14.sp
-                                        )
-                                        Text(
-                                            text = "${m.type.label} • ${m.region}",
-                                            color = m.type.color,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-                                }
-
-                                Spacer(Modifier.height(4.dp))
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Button(
-                                        onClick = {
-                                            activeProofMissionId = m.id
-                                            cameraLauncher.launch(null)
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B1218)),
-                                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
-                                    ) {
-                                        Text("📷 Photo", fontSize = 11.sp, color = Color.White)
-                                    }
-                                    Button(
-                                        onClick = {
-                                            activeProofMissionId = m.id
-                                            proofPickerLauncher.launch("image/*")
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF221519)),
-                                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
-                                    ) {
-                                        Text("🖼️ Capture", fontSize = 11.sp, color = Color.White)
-                                    }
-                                    m.proofBase64?.let { b64 ->
-                                        val bmp = remember(b64) { base64ToBitmap(b64) }
-                                        bmp?.let {
-                                            Button(
-                                                onClick = { previewBitmap = it },
-                                                shape = RoundedCornerShape(12.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15291E)),
-                                                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
-                                            ) {
-                                                Text("Preuve ✓", fontSize = 11.sp, color = Color(0xFF4ADE80))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        MissionType.entries.forEach { type ->
+                            FilterChip(
+                                selected = selectedFilter == type,
+                                onClick = { selectedFilter = if (selectedFilter == type) null else type },
+                                label = { Text(type.label, fontSize = 11.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = type.color.copy(alpha = 0.28f),
+                                    selectedLabelColor = Color.White,
+                                    containerColor = Color(0xFF181114),
+                                    labelColor = type.color
+                                )
+                            )
                         }
                     }
-                }
-            } else {
-                // Onglet Codes de triche (débloqués à 100% des missions principales)
-                if (!isGameFinished) {
-                    Card(
-                        shape = glassCardShape,
-                        border = glassBorder,
-                        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+
+                    Spacer(Modifier.height(6.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "🔒 Termine toutes les missions Principales ($mainDoneCount/${mainMissions.size}) pour débloquer les codes de triche.",
-                            color = Color(0xFFFF758F),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(glassBg)
-                                .padding(16.dp),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedTextField(
-                            value = newCheatEffect,
-                            onValueChange = { newCheatEffect = it },
-                            placeholder = { Text("Effet", fontSize = 12.sp) },
+                            value = newMissionTitle,
+                            onValueChange = { newMissionTitle = it },
+                            placeholder = { Text("Nouvelle mission...", fontSize = 12.sp, color = Color(0xFF8C8185)) },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = newCheatCode,
-                            onValueChange = { newCheatCode = it },
-                            placeholder = { Text("Code", fontSize = 12.sp) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFFFF2E4C),
+                                unfocusedBorderColor = Color(0x33FFFFFF),
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            ),
                             modifier = Modifier.weight(1f)
                         )
                         Button(
                             onClick = {
-                                if (newCheatEffect.isNotBlank() && newCheatCode.isNotBlank()) {
-                                    cheats = listOf(
-                                        CheatItem("c_${System.currentTimeMillis()}", newCheatEffect.trim(), newCheatCode.trim())
-                                    ) + cheats
-                                    newCheatEffect = ""
-                                    newCheatCode = ""
+                                newMissionType = when (newMissionType) {
+                                    MissionType.MAIN -> MissionType.OPTIONAL
+                                    MissionType.OPTIONAL -> MissionType.SECRET
+                                    MissionType.SECRET -> MissionType.MAIN
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF241317))
+                        ) {
+                            Text(newMissionType.label, fontSize = 11.sp, color = newMissionType.color)
+                        }
+                        Button(
+                            onClick = {
+                                if (newMissionTitle.isNotBlank()) {
+                                    missions = listOf(
+                                        MissionItem(
+                                            id = "m_${System.currentTimeMillis()}",
+                                            title = newMissionTitle.trim(),
+                                            type = newMissionType,
+                                            region = newMissionRegion
+                                        )
+                                    ) + missions
+                                    newMissionTitle = ""
                                     persist()
                                 }
                             },
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2E4C))
                         ) {
-                            Text("+", fontSize = 14.sp)
+                            Text("+", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
 
+                    val displayedMissions = missions.filter { selectedFilter == null || it.type == selectedFilter }
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .padding(bottom = 68.dp)
                     ) {
-                        items(cheats, key = { it.id }) { c ->
+                        items(displayedMissions, key = { it.id }) { m ->
                             Card(
                                 shape = RoundedCornerShape(18.dp),
                                 border = glassBorder,
@@ -807,11 +465,163 @@ fun DustLeonidaApp() {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(glassBg)
-                                        .padding(12.dp)
+                                        .padding(10.dp)
                                 ) {
-                                    Text(c.effect, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = m.done,
+                                            onCheckedChange = { checked ->
+                                                missions = missions.map { if (it.id == m.id) it.copy(done = checked) else it }
+                                                persist()
+                                            },
+                                            colors = CheckboxDefaults.colors(
+                                                checkedColor = Color(0xFFFF2E4C),
+                                                uncheckedColor = Color(0xFF8C8185)
+                                            )
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = m.title,
+                                                color = if (m.done) Color(0xFF988E92) else Color.White,
+                                                textDecoration = if (m.done) TextDecoration.LineThrough else TextDecoration.None,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 14.sp
+                                            )
+                                            Text(
+                                                text = "${m.type.label} • ${m.region}",
+                                                color = m.type.color,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                    }
+
                                     Spacer(Modifier.height(4.dp))
-                                    Text(c.code, color = Color(0xFFFF6B81), fontSize = 13.sp)
+
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Button(
+                                            onClick = {
+                                                activeProofMissionId = m.id
+                                                cameraLauncher.launch(null)
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2B1218)),
+                                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
+                                        ) {
+                                            Text("📷 Photo", fontSize = 11.sp, color = Color.White)
+                                        }
+                                        Button(
+                                            onClick = {
+                                                activeProofMissionId = m.id
+                                                proofPickerLauncher.launch("image/*")
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF221519)),
+                                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
+                                        ) {
+                                            Text("🖼️ Capture", fontSize = 11.sp, color = Color.White)
+                                        }
+                                        m.proofBase64?.let { b64 ->
+                                            val bmp = remember(b64) { base64ToBitmap(b64) }
+                                            bmp?.let {
+                                                Button(
+                                                    onClick = { previewBitmap = it },
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15291E)),
+                                                    contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text("Preuve ✓", fontSize = 11.sp, color = Color(0xFF4ADE80))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                else -> {
+                    if (!isGameFinished) {
+                        Card(
+                            shape = glassCardShape,
+                            border = glassBorder,
+                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                            modifier = Modifier.padding(bottom = 68.dp)
+                        ) {
+                            Text(
+                                text = "🔒 Termine toutes les missions Principales ($mainDoneCount/${mainMissions.size}) pour débloquer les codes de triche.",
+                                color = Color(0xFFFF758F),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(glassBg)
+                                    .padding(16.dp),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(
+                                value = newCheatEffect,
+                                onValueChange = { newCheatEffect = it },
+                                placeholder = { Text("Effet", fontSize = 12.sp) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = newCheatCode,
+                                onValueChange = { newCheatCode = it },
+                                placeholder = { Text("Code", fontSize = 12.sp) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    if (newCheatEffect.isNotBlank() && newCheatCode.isNotBlank()) {
+                                        cheats = listOf(
+                                            CheatItem("c_${System.currentTimeMillis()}", newCheatEffect.trim(), newCheatCode.trim())
+                                        ) + cheats
+                                        newCheatEffect = ""
+                                        newCheatCode = ""
+                                        persist()
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF2E4C))
+                            ) {
+                                Text("+", fontSize = 14.sp)
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(bottom = 68.dp)
+                        ) {
+                            items(cheats, key = { it.id }) { c ->
+                                Card(
+                                    shape = RoundedCornerShape(18.dp),
+                                    border = glassBorder,
+                                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(glassBg)
+                                            .padding(12.dp)
+                                    ) {
+                                        Text(c.effect, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(c.code, color = Color(0xFFFF6B81), fontSize = 13.sp)
+                                    }
                                 }
                             }
                         }
@@ -820,7 +630,7 @@ fun DustLeonidaApp() {
             }
         }
 
-        // Barre de navigation flottante en bas inspirée de l'image
+        // Barre flottante en bas
         Surface(
             color = Color(0xE6140E11),
             shape = RoundedCornerShape(28.dp),
@@ -836,41 +646,50 @@ fun DustLeonidaApp() {
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.pointerInput(Unit) {
-                        detectTransformGestures { _, _, _, _ -> }
-                    }
+                Button(
+                    onClick = { selectedTab = 0 },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
                 ) {
-                    Button(
-                        onClick = { selectedTab = 0 },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("🗺️", fontSize = 16.sp)
-                            Text(
-                                "Carte",
-                                fontSize = 10.sp,
-                                color = if (selectedTab == 0) Color(0xFFFF2E4C) else Color(0xFF9C9296),
-                                fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("🗺️", fontSize = 16.sp)
+                        Text(
+                            "Carte",
+                            fontSize = 10.sp,
+                            color = if (selectedTab == 0) Color(0xFFFF2E4C) else Color(0xFF9C9296),
+                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
+                        )
                     }
                 }
 
                 Button(
                     onClick = { selectedTab = 1 },
                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("📋", fontSize = 16.sp)
+                        Text(
+                            "Missions",
+                            fontSize = 10.sp,
+                            color = if (selectedTab == 1) Color(0xFFFF2E4C) else Color(0xFF9C9296),
+                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = { selectedTab = 2 },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (isGameFinished) "🔓" else "🔒", fontSize = 16.sp)
                         Text(
                             "Cheats",
                             fontSize = 10.sp,
-                            color = if (selectedTab == 1) Color(0xFFFF2E4C) else Color(0xFF9C9296),
-                            fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
+                            color = if (selectedTab == 2) Color(0xFFFF2E4C) else Color(0xFF9C9296),
+                            fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Normal
                         )
                     }
                 }
@@ -897,6 +716,3 @@ fun DustLeonidaApp() {
         )
     }
 }
-
-private fun ClosedFloatingPointRange<Float>.random(): Float =
-    start + Math.random().toFloat() * (endInclusive - start)
