@@ -1,9 +1,11 @@
 package com.dustomuet.gta6tracker
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -11,14 +13,39 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.ByteArrayOutputStream
-import android.util.Base64
 
 enum class MissionType(val label: String, val color: Color) {
     MAIN("Principale", Color(0xFF22D3EE)),
@@ -81,7 +107,11 @@ class MainActivity : ComponentActivity() {
 }
 
 fun bitmapToBase64(bitmap: Bitmap): String {
-    val scaled = Bitmap.createScaledBitmap(bitmap, 800, (bitmap.height * 800f / bitmap.width).toInt().coerceAtLeast(1), true)
+    val targetWidth = 800
+    val targetHeight = (bitmap.height * (targetWidth.toFloat() / bitmap.width.coerceAtLeast(1)))
+        .toInt()
+        .coerceAtLeast(1)
+    val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
     val stream = ByteArrayOutputStream()
     scaled.compress(Bitmap.CompressFormat.JPEG, 70, stream)
     return Base64.encodeToString(stream.toByteArray(), Base64.DEFAULT)
@@ -99,7 +129,7 @@ fun base64ToBitmap(base64: String): Bitmap? {
 @Composable
 fun Gta6AndroidApp() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("gta6_android_prefs", ComponentActivity.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences("gta6_android_prefs", Context.MODE_PRIVATE) }
     val gson = remember { Gson() }
 
     val defaultMissions = remember {
@@ -128,13 +158,17 @@ fun Gta6AndroidApp() {
     var missions by remember {
         val saved = prefs.getString("missions_json", null)
         val type = object : TypeToken<List<MissionItem>>() {}.type
-        mutableStateOf<List<MissionItem>>(if (saved != null) gson.fromJson(saved, type) else defaultMissions)
+        mutableStateOf<List<MissionItem>>(
+            if (saved != null) gson.fromJson(saved, type) else defaultMissions
+        )
     }
 
     var cheats by remember {
         val saved = prefs.getString("cheats_json", null)
         val type = object : TypeToken<List<CheatItem>>() {}.type
-        mutableStateOf<List<CheatItem>>(if (saved != null) gson.fromJson(saved, type) else defaultCheats)
+        mutableStateOf<List<CheatItem>>(
+            if (saved != null) gson.fromJson(saved, type) else defaultCheats
+        )
     }
 
     var customMapBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -217,7 +251,6 @@ fun Gta6AndroidApp() {
 
         Spacer(Modifier.height(8.dp))
 
-        // Carte Léonida interactive
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -253,7 +286,6 @@ fun Gta6AndroidApp() {
                 }
             }
 
-            // Marqueurs sur la carte
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val w = maxWidth
                 val h = maxHeight
@@ -266,9 +298,10 @@ fun Gta6AndroidApp() {
                         },
                         color = Color(0xEE141926),
                         shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier
-                            .offset(x = (w * m.xRatio * zoom + offset.x.dp - 20.dp).coerceIn(0.dp, w - 70.dp),
-                                y = (h * m.yRatio * zoom + offset.y.dp - 12.dp).coerceIn(0.dp, h - 28.dp))
+                        modifier = Modifier.offset(
+                            x = (w * m.xRatio * zoom + offset.x.dp - 20.dp).coerceIn(0.dp, (w - 70.dp).coerceAtLeast(0.dp)),
+                            y = (h * m.yRatio * zoom + offset.y.dp - 12.dp).coerceIn(0.dp, (h - 28.dp).coerceAtLeast(0.dp))
+                        )
                     ) {
                         Text(
                             text = (if (m.done) "✓ " else "") + m.title.take(16),
@@ -294,7 +327,10 @@ fun Gta6AndroidApp() {
                     Text("🗺️ Map", fontSize = 11.sp)
                 }
                 Button(
-                    onClick = { zoom = 1f; offset = Offset.Zero },
+                    onClick = {
+                        zoom = 1f
+                        offset = Offset.Zero
+                    },
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text("Reset", fontSize = 11.sp)
@@ -304,7 +340,6 @@ fun Gta6AndroidApp() {
 
         Spacer(Modifier.height(8.dp))
 
-        // Onglets Missions / Codes de triche
         TabRow(selectedTabIndex = selectedTab) {
             Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }) {
                 Text("Missions & Preuves", modifier = Modifier.padding(10.dp), fontSize = 13.sp)
@@ -321,8 +356,10 @@ fun Gta6AndroidApp() {
         Spacer(Modifier.height(8.dp))
 
         if (selectedTab == 0) {
-            // Ajout rapide de mission (principale, facultative, secrète)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 OutlinedTextField(
                     value = newMissionTitle,
                     onValueChange = { newMissionTitle = it },
@@ -331,12 +368,11 @@ fun Gta6AndroidApp() {
                     modifier = Modifier.weight(1f)
                 )
                 Button(onClick = {
-                    val nextType = when (newMissionType) {
+                    newMissionType = when (newMissionType) {
                         MissionType.MAIN -> MissionType.OPTIONAL
                         MissionType.OPTIONAL -> MissionType.SECRET
                         MissionType.SECRET -> MissionType.MAIN
                     }
-                    newMissionType = nextType
                 }) {
                     Text(newMissionType.label, fontSize = 11.sp)
                 }
@@ -362,7 +398,10 @@ fun Gta6AndroidApp() {
 
             Spacer(Modifier.height(6.dp))
 
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
                 items(missions, key = { it.id }) { m ->
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C2334))) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -470,7 +509,10 @@ fun Gta6AndroidApp() {
 
                 Spacer(Modifier.height(8.dp))
 
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     items(cheats, key = { it.id }) { c ->
                         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1C2334))) {
                             Column(modifier = Modifier.padding(12.dp)) {
@@ -492,7 +534,11 @@ fun Gta6AndroidApp() {
                 Button(onClick = { previewBitmap = null }) { Text("Fermer") }
             },
             text = {
-                Image(bitmap = bmp.asImageBitmap(), contentDescription = "Preuve", modifier = Modifier.fillMaxWidth())
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Preuve",
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         )
     }
